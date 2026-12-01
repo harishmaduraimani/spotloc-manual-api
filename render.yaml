@@ -1,0 +1,32 @@
+# Separate Render deployment blueprint for SpotLoc Early Access / Manual Launch Edition.
+# IMPORTANT: Deploy this as a BRAND NEW service (spotloc-manual-api).
+# NEVER apply this over the existing spotloc-api production service.
+
+services:
+  - type: web
+    name: spotloc-manual-api
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    preDeployCommand: alembic upgrade head
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 2
+    healthCheckPath: /health/ready
+    envVars:
+      - key: SPOTLOC_ENV
+        value: production
+      - key: SPOTLOC_MANUAL_MODE
+        value: "true"
+      - key: FREE_REEL_LIMIT
+        value: "20"
+      - key: DATABASE_URL
+        sync: false
+      - key: SPOTLOC_SECRET_KEY
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.1-flash-lite
+      - key: SPOTLOC_ADMIN_EMAILS
+        sync: false
+      - key: SPOTLOC_CORS_ORIGINS
+        value: "https://localhost,capacitor://localhost,https://spotloc-manual-api.onrender.com"
