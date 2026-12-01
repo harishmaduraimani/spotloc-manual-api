@@ -1,0 +1,1 @@
+# spotloc-manual-api
