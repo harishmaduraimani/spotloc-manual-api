@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SpotLoc Early Access — Admin Console</title>
+  <style>
+    :root {
+      --bg: #fff7fc;
+      --card: #ffffff;
+      --border: #f2dce9;
+      --text: #1c1326;
+      --muted: #6b5b7b;
+      --pink: #ff1678;
+      --magenta: #e90074;
+      --purple: #7119f5;
+      --green: #0f9d58;
+      --amber: #d97706;
+      --red: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "DM Sans", "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      background: #ffffff;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .brand {
+      font-weight: 800;
+      font-size: 18px;
+      background: linear-gradient(135deg, var(--pink), var(--magenta), var(--purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .pill {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      background: #ffe4f1;
+      color: var(--magenta);
+    }
+    .pill.ok { background: #dcfce7; color: #166534; }
+    .pill.err { background: #fee2e2; color: #991b1b; }
+    .container { max-width: 1220px; margin: 24px auto; padding: 0 20px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      margin-bottom: 18px;
+      box-shadow: 0 6px 20px rgba(255, 22, 120, 0.05);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .kpi-label { font-size: 11.5px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-value { font-size: 26px; font-weight: 800; margin-top: 4px; color: var(--text); }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    input, button {
+      font: inherit;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+    }
+    button {
+      cursor: pointer;
+      background: linear-gradient(135deg, var(--pink), var(--magenta), var(--purple));
+      color: #ffffff;
+      border: none;
+      font-weight: 700;
+    }
+    button.secondary {
+      background: #fff0f7;
+      color: var(--magenta);
+      border: 1px solid #f7c7df;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 700; }
+    .hidden { display: none; }
+    .login-box { max-width: 420px; margin: 64px auto; }
+    .flex-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="flex-row">
+      <div class="brand">SpotLoc Early Access — Admin</div>
+      <span class="pill">Manual Launch Edition • Apify Disabled</span>
+    </div>
+    <div class="flex-row">
+      <span id="adminEmail" style="font-size:13px;color:var(--muted)"></span>
+      <button id="refreshBtn" class="secondary hidden" type="button">Refresh</button>
+      <button id="logoutBtn" class="secondary hidden" type="button">Sign Out</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="loginSection" class="card login-box">
+      <h2 style="margin-top:0">Administrator Sign In</h2>
+      <p style="font-size:13px;color:var(--muted)">Protected by server-side RBAC. API keys and secrets are never exposed in this console.</p>
+      <form id="loginForm" style="display:flex;flex-direction:column;gap:12px">
+        <input id="emailInput" type="email" placeholder="Admin email" required />
+        <input id="passwordInput" type="password" placeholder="Password (min 10 chars)" required />
+        <button type="submit">Sign In</button>
+      </form>
+      <div id="loginError" style="color:var(--red);font-size:13px;margin-top:10px"></div>
+    </section>
+
+    <section id="dashboard" class="hidden">
+      <div class="grid" id="kpiGrid"></div>
+
+      <div class="grid">
+        <div class="card">
+          <h3 style="margin-top:0">Free Allowance &amp; Feature Flags</h3>
+          <div class="flex-row" style="margin-bottom:14px">
+            <label style="font-size:13px;font-weight:700">New User Free Credits:</label>
+            <input id="freeAllowanceInput" type="number" min="1" max="1000" style="width:90px" />
+            <button type="button" id="saveAllowanceBtn">Update</button>
+          </div>
+          <table id="flagsTable">
+            <thead><tr><th>Feature Flag</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0">Gemini Usage &amp; Estimated Cost</h3>
+          <table id="apiUsageTable">
+            <thead><tr><th>Provider</th><th>Calls</th><th>Tokens</th><th>Est. USD</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <p style="font-size:12px;color:var(--muted);margin-top:12px">
+            Apify integration is permanently disabled in Manual Launch Edition.
+          </p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0">Users &amp; Individual Credit Balances</h3>
+        <div style="overflow-x:auto">
+          <table id="usersTable">
+            <thead><tr><th>Email</th><th>Role</th><th>Available</th><th>Used</th><th>Bonus</th><th>Last Active</th><th>Grant Credits</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0">Subscription Packages Configuration (Coming Soon)</h3>
+        <div style="overflow-x:auto">
+          <table id="plansTable">
+            <thead><tr><th>Code</th><th>Name</th><th>Price (₹)</th><th>Credits</th><th>Status</th><th>Edit</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0">User Reports &amp; Failed Analyses</h3>
+        <div style="overflow-x:auto">
+          <table id="errorsTable">
+            <thead><tr><th>Type</th><th>ID</th><th>Details</th><th>Status</th><th>Time</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const KEY = "spotloc_manual_admin_token";
+    let token = sessionStorage.getItem(KEY) || "";
+    const esc = (s) => { const d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML; };
+
+    async function api(path, opts = {}) {
+      const headers = Object.assign({ "Content-Type": "application/json" }, opts.headers || {});
+      if (token) headers.Authorization = "Bearer " + token;
+      const res = await fetch(path, Object.assign({}, opts, { headers }));
+      if (!res.ok) {
+        let msg = "HTTP " + res.status;
+        try { const j = await res.json(); msg = typeof j.detail === "string" ? j.detail : (j.detail?.message || JSON.stringify(j.detail)); } catch {}
+        throw new Error(msg);
+      }
+      return res.status === 204 ? null : res.json();
+    }
+
+    async function loadAll() {
+      const [ov, users, plans, flags, errs] = await Promise.all([
+        api("/api/admin/overview"),
+        api("/api/admin/users?limit=50"),
+        api("/api/admin/subscriptions/plans"),
+        api("/api/admin/feature-flags"),
+        api("/api/admin/errors?limit=30"),
+      ]);
+
+      document.getElementById("freeAllowanceInput").value = ov.free_allowance_current;
+      const u = ov.users, m = ov.manual_submissions, c = ov.credits;
+      document.getElementById("kpiGrid").innerHTML = [
+        ["Registered Users", u.total, `Today: +${u.new_today} • 30d: +${u.new_30d}`],
+        ["Active Users", `${u.dau} / ${u.wau} / ${u.mau}`, "DAU / WAU / MAU"],
+        ["Manual Submissions", m.total, `OK: ${m.successful} • Failed: ${m.failed}`],
+        ["Saved Places", m.total_saved_places, `Open reports: ${ov.open_reports}`],
+        ["Credits Consumed", c.total_used, `Reserved: ${c.total_reserved} • Refunds: ${c.automatic_refunds}`],
+        ["Available Pool", c.total_available, `Bonus granted: ${c.total_bonus_granted}`],
+      ].map(([l, v, s]) => `<div class="card" style="margin:0"><div class="kpi-label">${esc(l)}</div><div class="kpi-value">${esc(v)}</div><div class="kpi-sub">${esc(s)}</div></div>`).join("");
+
+      document.querySelector("#flagsTable tbody").innerHTML = flags.map(f => `
+        <tr>
+          <td><strong>${esc(f.flag_key)}</strong><div style="font-size:11px;color:var(--muted)">${esc(f.description || "")}</div></td>
+          <td><span class="pill ${f.enabled ? "ok" : "err"}">${f.enabled ? "ON" : "OFF"}</span></td>
+          <td>${f.locked ? `<span style="font-size:11px;color:var(--muted)">Locked OFF</span>` : `<button class="secondary" type="button" onclick="toggleFlag('${esc(f.flag_key)}', ${!f.enabled})">${f.enabled ? "Disable" : "Enable"}</button>`}</td>
+        </tr>
+      `).join("");
+
+      const apiEntries = Object.entries(ov.api_usage || {});
+      document.querySelector("#apiUsageTable tbody").innerHTML = apiEntries.length
+        ? apiEntries.map(([p, s]) => `<tr><td>${esc(p)}</td><td>${esc(s.calls)}</td><td>${esc(s.total_tokens)}</td><td>$${Number(s.estimated_cost_usd).toFixed(4)}</td></tr>`).join("")
+        : `<tr><td colspan="4" style="color:var(--muted)">No Gemini calls yet.</td></tr>`;
+
+      document.querySelector("#usersTable tbody").innerHTML = users.items.map(row => `
+        <tr>
+          <td>${esc(row.email)}</td>
+          <td>${esc(row.role)}</td>
+          <td><strong>${esc(row.available_credits)}</strong></td>
+          <td>${esc(row.used_credits)}</td>
+          <td>${esc(row.bonus_credits)}</td>
+          <td>${esc((row.last_active_at || "—").slice(0, 19).replace("T", " "))}</td>
+          <td><button class="secondary" type="button" onclick="grantCredits('${esc(row.user_id)}', '${esc(row.email)}')">+ Grant</button></td>
+        </tr>
+      `).join("");
+
+      document.querySelector("#plansTable tbody").innerHTML = plans.map(p => `
+        <tr>
+          <td><code>${esc(p.package_code)}</code></td>
+          <td>${esc(p.display_name)}</td>
+          <td>₹${esc(p.price_inr)}</td>
+          <td>${esc(p.reel_credits)}</td>
+          <td><span class="pill ${p.status === "ACTIVE" ? "ok" : ""}">${esc(p.status)}</span></td>
+          <td><button class="secondary" type="button" onclick="editPlan('${esc(p.package_code)}', ${p.price_inr}, ${p.reel_credits})">Edit</button></td>
+        </tr>
+      `).join("");
+
+      const combinedErrors = [
+        ...(errs.failed_analyses || []).map(e => ["Failed Job", e.job_id.slice(0, 12), e.error_message || e.error_code, e.credit_status, e.updated_at]),
+        ...(errs.user_reports || []).map(r => ["User Report", r.report_id.slice(0, 12), `[${r.category}] ${r.message}`, r.status, r.created_at]),
+      ];
+      document.querySelector("#errorsTable tbody").innerHTML = combinedErrors.length
+        ? combinedErrors.map(([t, id, msg, st, dt]) => `<tr><td>${esc(t)}</td><td><code>${esc(id)}</code></td><td>${esc(msg)}</td><td>${esc(st)}</td><td>${esc((dt || "").slice(0, 19).replace("T", " "))}</td></tr>`).join("")
+        : `<tr><td colspan="5" style="color:var(--muted)">No errors or reports logged.</td></tr>`;
+
+      document.getElementById("loginSection").classList.add("hidden");
+      document.getElementById("dashboard").classList.remove("hidden");
+      document.getElementById("refreshBtn").classList.remove("hidden");
+      document.getElementById("logoutBtn").classList.remove("hidden");
+    }
+
+    window.grantCredits = async (uid, email) => {
+      const amt = parseInt(prompt(`Grant how many extra free credits to ${email}?`, "10"), 10);
+      if (!amt || amt < 1) return;
+      const reason = prompt("Reason for audit log:", "Early Access bonus credits") || "Admin grant";
+      await api(`/api/admin/users/${encodeURIComponent(uid)}/credits/grant`, { method: "POST", body: JSON.stringify({ amount: amt, reason }) });
+      await loadAll();
+    };
+
+    window.toggleFlag = async (key, next) => {
+      await api(`/api/admin/feature-flags/${encodeURIComponent(key)}`, { method: "PATCH", body: JSON.stringify({ enabled: next }) });
+      await loadAll();
+    };
+
+    window.editPlan = async (code, price, credits) => {
+      const newPrice = parseInt(prompt(`Proposed INR price for ${code}:`, String(price)), 10);
+      if (isNaN(newPrice)) return;
+      const newCredits = parseInt(prompt(`Reel credits for ${code}:`, String(credits)), 10);
+      if (!newCredits) return;
+      await api(`/api/admin/subscriptions/plans/${encodeURIComponent(code)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ price_inr: newPrice, reel_credits: newCredits })
+      });
+      await loadAll();
+    };
+
+    document.getElementById("saveAllowanceBtn").addEventListener("click", async () => {
+      const val = parseInt(document.getElementById("freeAllowanceInput").value, 10);
+      if (!val || val < 1) return;
+      await api("/api/admin/config/free-allowance", { method: "PATCH", body: JSON.stringify({ free_reel_limit: val }) });
+      await loadAll();
+    });
+
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      document.getElementById("loginError").textContent = "";
+      try {
+        const res = await api("/api/auth/login", {
+          method: "POST",
+          body: JSON.stringify({
+            email: document.getElementById("emailInput").value.trim(),
+            password: document.getElementById("passwordInput").value,
+            platform: "web",
+            device_name: "Manual Launch Admin Console"
+          })
+        });
+        token = res.access_token;
+        sessionStorage.setItem(KEY, token);
+        document.getElementById("adminEmail").textContent = res.user.email;
+        await loadAll();
+      } catch (err) {
+        token = "";
+        sessionStorage.removeItem(KEY);
+        document.getElementById("loginError").textContent = err.message;
+      }
+    });
+
+    document.getElementById("refreshBtn").addEventListener("click", () => loadAll().catch(e => alert(e.message)));
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      try { await api("/api/auth/logout", { method: "POST" }); } catch {}
+      token = "";
+      sessionStorage.removeItem(KEY);
+      location.reload();
+    });
+
+    if (token) loadAll().catch(() => { token = ""; sessionStorage.removeItem(KEY); });
+  </script>
+</body>
+</html>
